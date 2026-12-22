@@ -50,6 +50,9 @@ func hear(news: Dictionary) -> void:
 				main.joined(i)
 			elif before[i] and not here[i]:
 				main.left(i)
+	if news.has("switched"):
+		told = [false, false]
+		main.switched()
 	if news.has("button"):
 		var i := int(news.seat)
 		var button: String = news.button
@@ -68,6 +71,12 @@ func way(i: int) -> float:
 func say(i: int, what: Dictionary) -> void:
 	if socket.get_ready_state() == WebSocketPeer.STATE_OPEN and here[i]:
 		socket.send_text(JSON.stringify({seat = i, say = what}))
+
+
+# From the person at the laptop: "switch" or "kick".
+func order(what: String) -> void:
+	if socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		socket.send_text(JSON.stringify({host = what}))
 
 
 func draw_code(rows: Array) -> ImageTexture:

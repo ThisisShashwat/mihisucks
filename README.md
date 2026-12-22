@@ -18,6 +18,8 @@ play.bat "C:\path\to\godot.exe"
 
 The title shows a QR code after about 10 seconds. Two people scan it, each gets a fighter, both press JUMP. Nobody has to install anything on the phone. A third phone waits in line and gets the next free seat.
 
+On the laptop: **SWITCH ROLES** (F6) swaps the two fighters, **KICK ALL PHONES** (F7) frees both seats for new players, **END MATCH** (F8) ends a fight early and asks first. F5 starts the game again and keeps the phones and the QR code.
+
 ## Play it on one keyboard
 
 You need [Godot 4.8](https://godotengine.org/download) (free, one file, nothing to install).
@@ -33,7 +35,7 @@ You need [Godot 4.8](https://godotengine.org/download) (free, one file, nothing 
 | Jump | W | UP |
 | Hit | S | DOWN |
 
-SPACE = play again, ESC = menu, F11 = full screen.
+SPACE = play again, ESC = menu (asks first in a match), F11 = full screen.
 
 ## How to win
 
@@ -56,7 +58,7 @@ First to 2 knock outs. A match takes 1 to 2 minutes.
 - `fighter.gd`: moving, hitting, getting hit. Numbers for damage and reach are in `KIT`.
 - `fx.gd`, `stage.gd`, `camera.gd`, `screen.gd`, `sound.gd`: stars and puffs, arena and light moods, camera, words and bars, sounds.
 - `director.gd`: the scripted scenes, written like a storyboard: cut, pose, sound, wait.
-- `events.gd`: the random events. `tutorial.gd`: two dummies show the moves. `menu.gd`: the first screen. `dummy.gd`: how the training dummy fights. `main.gd`: match, keys, rules.
+- `events.gd`: the random events. `tutorial.gd`: two dummies show the moves. `menu.gd`: the first screen. `host.gd`: the laptop buttons. `dummy.gd`: how the training dummy fights. `main.gd`: match, keys, rules.
 - `phones/server.py`: serves the controller page (`phones/pad.html`), opens the tunnel, starts the game. `phones.gd` is the game's side of it.
 - Sounds: `sfx/`, swap a WAV and keep its name. Faces: `faces/<who>_<mood>.png`, 512 x 512, see-through around the face, eyes in the middle.
 

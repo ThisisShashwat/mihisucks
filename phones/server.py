@@ -58,13 +58,32 @@ async def place(id_, ws):
     await news()
 
 
+async def switch():  # The two phones swap fighters.
+    for i in (0, 1):
+        for button in ("L0", "R0"): await tell_game(seat=i, button=button)
+    seats.reverse()
+    for i, seat in enumerate(seats): await tell(seat.ws, seat=i)
+    await tell_game(switched=1)
+    await news()
+
+
+async def kick():  # Everybody out, also the waiting line. New players scan, old ones have to tap to come back.
+    out = [s.ws for s in seats] + [ws for _, ws in line]
+    line.clear()
+    for i in (0, 1):
+        await stand(i)
+        seats[i].id = ""
+    await news()
+    for ws in out: await tell(ws, bye="NEXT PLAYERS!")
+
+
 async def usher():  # The next one in line gets a seat as soon as one is free.
     while True:
         await asyncio.sleep(1)
         for i, seat in enumerate(seats):
             if line and (seat.free() or time.monotonic() - seat.pressed > IDLE):
                 if seat.ws is not None:
-                    await tell(seat.ws, bye=1)
+                    await tell(seat.ws, bye="SOMEBODY ELSE'S TURN")
                     await stand(i)
                 await sit(i, *line.pop(0))
                 await news()
@@ -103,7 +122,8 @@ async def play(request):  # The game itself, only from this computer.
     await news()
     async for message in ws:
         order = json.loads(message.data)
-        await tell(seats[order["seat"]].ws, **order["say"])
+        if "host" in order: await {"switch": switch, "kick": kick}[order["host"]]()
+        else: await tell(seats[order["seat"]].ws, **order["say"])
     game = None
     return ws
 
@@ -119,13 +139,17 @@ async def tunnel():
         process = await asyncio.create_subprocess_exec(CLOUDFLARED, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{PORT}", stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
         found = ""
         try:
-            async for raw in process.stderr:
-                text = raw.decode(errors="replace")
-                found = (re.search(r"https://[-a-z0-9]+\.trycloudflare\.com", text) or [found])[0]
-                if found and not link and "Registered tunnel connection" in text:
-                    link = found
-                    print("PHONES:", link, flush=True)
-                    await show_link()
+            async with asyncio.timeout(15) as patience:
+                async for raw in process.stderr:
+                    text = raw.decode(errors="replace")
+                    if " ERR " in text: print("TUNNEL:", text.strip(), flush=True)
+                    found = (re.search(r"https://[-a-z0-9]+\.trycloudflare\.com", text) or [found])[0]
+                    if found and not link and "Registered tunnel connection" in text:
+                        patience.reschedule(None)
+                        link = found
+                        print("PHONES:", link, flush=True)
+                        await show_link()
+        except TimeoutError: print("TUNNEL: no link after 15 s, trying again", flush=True)
         finally:
             if process.returncode is None: process.kill()
         link = ""

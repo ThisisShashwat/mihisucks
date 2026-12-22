@@ -3,7 +3,7 @@
 # dependencies = ["aiohttp"]
 # ///
 # Three fake phones play the real game through the real tunnel:  uv run phones/test.py <path to Godot>
-import asyncio, json, os, pathlib, re, sys, time
+import asyncio, json, os, pathlib, re, socket, sys, time
 import aiohttp
 
 HERE = pathlib.Path(__file__).parent
@@ -27,6 +27,12 @@ async def until(test, seconds=10.0):
 def now(pattern): return re.search(pattern, log[-1])
 
 
+def laptop(what): socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(what.encode(), ("127.0.0.1", 8139))
+
+
+def names(phone): return [m["seat"] for _, m in phone.heard if "seat" in m][-1:]
+
+
 class Phone:
     def __init__(self, web, url, id_): self.web, self.url, self.id, self.heard = web, url, id_, []
 
@@ -44,7 +50,7 @@ class Phone:
 
 
 async def main():
-    process = await asyncio.create_subprocess_exec("uv", "run", "-q", str(HERE / "server.py"), sys.argv[1], "--headless", "-s", "res://tests/phones.gd", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=os.environ | {"CHOCO_PORT": "8138"})
+    process = await asyncio.create_subprocess_exec("uv", "run", "-q", str(HERE / "server.py"), sys.argv[1], "--headless", "--max-fps", "60", "-s", "res://tests/phones.gd", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=os.environ | {"CHOCO_PORT": "8138"})
     link = []
 
     async def read():
@@ -52,10 +58,17 @@ async def main():
             text = raw.decode(errors="replace").strip()
             if text.startswith("STATE"): log.append(text)
             elif text.startswith("PHONES:"): link.append(text.split()[1])
-            elif "ERROR" in text or "Error" in text: print("   ", text)
+            elif "ERROR" in text or "Error" in text or "TUNNEL" in text: print("   ", text)
     reader = asyncio.create_task(read())
     begin = time.monotonic()
-    check("tunnel opens", await until(lambda: link, 40))
+    check("tunnel opens", await until(lambda: link, 45))
+    if link: await play(link, begin)
+    os.system(f"taskkill /F /T /PID {process.pid} > NUL") if os.name == "nt" else process.terminate()
+    reader.cancel()
+    print("wrong:", bad)
+
+
+async def play(link, begin):
     print(f"      after {time.monotonic() - begin:.0f} s: {link[0]}")
     async with aiohttp.ClientSession() as web:
         for _ in range(30):  # A new address takes a few seconds until the internet knows it.
@@ -72,6 +85,9 @@ async def main():
         await c.join(); check("third phone waits in line", await until(lambda: c.got("wait")))
         await c.press("U", "D"); await a.press("U")
         await asyncio.sleep(0.5); check("one jump does not start it", bool(now("STATE title")))
+        laptop("click 0"); check("SWITCH ROLES by mouse: both phones change the fighter", await until(lambda: names(a) == [1] and names(b) == [0]))
+        await b.press("U"); await asyncio.sleep(1.5); check("and nobody is ready any more", bool(now("STATE title")))
+        laptop("F6"); check("F6 switches back", await until(lambda: names(a) == [0] and names(b) == [1])); await a.press("U"); await asyncio.sleep(0.3)
         await a.press("leave"); check("leaving takes READY back, the next in line gets the seat", await until(lambda: c.got("seat")))
         await b.press("U"); await asyncio.sleep(1.5); check("so one jump still does not start it", bool(now("STATE title")))
         await c.press("leave"); c.heard.clear(); await until(lambda: now("here=01")); await a.join(); await until(lambda: now("here=11")); await c.join(); await a.press("U"); check("both jump: tutorial with two dummies", await until(lambda: now("STATE lesson .*dummy=11")))
@@ -91,10 +107,16 @@ async def main():
         check("and mihi stops walking", abs(int(re.search(r"mihi=\w+:\d+ x(-?\d+)", log[-1])[1]) - int(x)) <= 1)
         await a.join(); check("back within 8 s: same fighter again", await until(lambda: now("here=11")) and not c.got("seat"))
         await b.press("leave"); check("LEAVE gives the seat to the next in line", await until(lambda: c.got("seat"), 5))
-        await asyncio.gather(*(p.ws.close() for p in (a, c)))
-        check("everybody gone: back to the menu", await until(lambda: now("STATE menu"), 35))
-    os.system(f"taskkill /F /T /PID {process.pid} > NUL") if os.name == "nt" else process.terminate()
-    reader.cancel()
-    print("wrong:", bad)
+        laptop("F6"); await until(lambda: names(c) == [0]); x = int(re.search(r"mihi=\w+:\d+ x(-?\d+)", log[-1])[1]); await c.press("L1" if x > 0 else "R1")
+        check("switched in the fight: the other phone now walks mihi", await until(lambda: abs(int(re.search(r"mihi=\w+:\d+ x(-?\d+)", log[-1])[1]) - x) >= 2, 5))
+        laptop("click 2"); await asyncio.sleep(0.4); check("END MATCH only asks", bool(now("STATE fight .*asks=1")))
+        await a.press("D"); await c.press("U", "D"); await asyncio.sleep(0.4); check("phones can't answer it", bool(now("asks=1")))
+        laptop("click 4"); check("NO: the match goes on", await until(lambda: now("STATE fight .*asks=0")))
+        laptop("F8"); await asyncio.sleep(0.4); laptop("click 3"); check("YES: menu, both phones keep their seats", await until(lambda: now("STATE menu .*here=11 .*asks=0")))
+        laptop("F7"); check("KICK ALL PHONES: both get the goodbye, menu is back", await until(lambda: a.got("bye") and c.got("bye") and now("STATE menu .*here=00")))
+        a.heard.clear(); await a.join(); check("and a new scan gets a seat at once", await until(lambda: names(a) == [0] and now("here=10")))
+        await a.press("R1", "R0"); await a.press("D"); check("one phone picks the dummy fight", await until(lambda: now("STATE title mode=pve")))
+        laptop("F6"); await until(lambda: names(a) == [1]); await a.press("U"); check("alone: switched to Meghana, mihi becomes the dummy", await until(lambda: now("dummy=10")))
+        await a.ws.close(); check("everybody gone: back to the menu", await until(lambda: now("STATE menu"), 60))
 
 asyncio.run(main())

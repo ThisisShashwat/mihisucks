@@ -42,6 +42,8 @@ let ws, seat = -1, over = false, way = "", wake;
 function cover(text, more = "") { $("cover").hidden = !text; $("cover_text").textContent = text; $("cover_more").textContent = more; }
 function send(what) { if (ws?.readyState === 1 && seat >= 0) ws.send(what); }
 
+function ultimate(on) { $("hit").classList.toggle("ult", on); $("hit").textContent = on ? "ULTIMATE!" : "HIT"; }
+
 function connect() {
   if (over || document.hidden || ws && ws.readyState < 2) return;
   const mine = ws = new WebSocket(`${location.protocol.replace("http", "ws")}//${location.host}/pad?id=${id}`);
@@ -49,15 +51,15 @@ function connect() {
     if (mine !== ws) return;
     const news = JSON.parse(event.data);
     if ("seat" in news) {
-      seat = news.seat; way = "";
+      seat = news.seat; way = ""; ultimate(false);
       $("who").textContent = NAMES[seat][0];
       document.body.style.setProperty("--tint", NAMES[seat][1]);
       cover("");
       navigator.vibrate?.(80);
     }
     if (news.wait) { seat = -1; cover("YOU ARE NEXT IN LINE", `Place ${news.wait}. Keep this open.`); }
-    if (news.bye) leave("SOMEBODY ELSE'S TURN");
-    if ("ult" in news) { $("hit").classList.toggle("ult", news.ult); $("hit").textContent = news.ult ? "ULTIMATE!" : "HIT"; if (news.ult) navigator.vibrate?.([60, 40, 60]); }
+    if (news.bye) leave(news.bye);
+    if ("ult" in news) { ultimate(news.ult); if (news.ult) navigator.vibrate?.([60, 40, 60]); }
     if (news.buzz) navigator.vibrate?.(news.buzz);
   };
   mine.onclose = () => { if (mine !== ws || over) return; seat = -1; cover("RECONNECTING…"); setTimeout(connect, 500); };

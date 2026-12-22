@@ -38,6 +38,7 @@ var tutorial := preload("res://tutorial.gd").new()
 var menu := preload("res://menu.gd").new()
 var brain := preload("res://dummy.gd").new()
 var phones := preload("res://phones.gd").new()
+var host := preload("res://host.gd").new()
 
 
 func _ready() -> void:
@@ -66,6 +67,9 @@ func _ready() -> void:
 	add_child(menu)
 	phones.main = self
 	add_child(phones)
+	host.main = self
+	host.build(ui.font, menu.plate)
+	add_child(host)
 	menu.mode_selected.connect(on_mode_selected)
 	show_menu()
 	director.warm_up()
@@ -115,6 +119,14 @@ func left(i: int) -> void:
 	if state == "title" and not both[1 - i].dummy and not who.dummy:
 		ready_up[who.who] = false
 		who.act("stand", true)
+
+
+# The phones changed sides. Nobody is ready any more, and against the dummy the choice starts again.
+func switched() -> void:
+	sound.play("star", 0.8)
+	ui.flash(0.12)
+	if state == "title" and mode == "pvp" or mode == "pve" and state in ["title", "lesson", "fight", "over"]:
+		show_title()
 
 
 # Everybody walked away: back to the menu with the QR code.
