@@ -10,6 +10,9 @@ const KEYS := {
 	meghana = {left = KEY_LEFT, right = KEY_RIGHT, up = KEY_UP, down = KEY_DOWN},
 }
 
+var game_mode := "pvp"
+
+const Menu := preload("res://menu.gd")
 var stage := preload("res://stage.gd").new()
 var fx := Fx.new()
 var cam := preload("res://camera.gd").new()
@@ -57,8 +60,30 @@ func _ready() -> void:
 	ui.add_child(title)
 	ui.add_child(tutorial)
 	title.draw.connect(draw_title)
-	show_title()
+
 	director.warm_up()
+	show_menu()
+
+
+func show_menu() -> void:
+	state = "menu"
+	title.visible = false
+	ui.bars.visible = false
+
+	var menu := Menu.new()
+	add_child(menu)
+	menu.mode_selected.connect(on_mode_selected)
+
+func on_mode_selected(mode: String) -> void:
+	game_mode = mode
+
+	match mode:
+		"pvp":
+			show_title()
+
+		"pve":
+			print("PvE selected")
+			show_title()
 
 
 # ---------- keys ----------
@@ -67,8 +92,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	var code: int = event.physical_keycode
 	fresh[code] = true
-	if code == KEY_ESCAPE and state != "busy":
-		show_title()
+	if code == KEY_ESCAPE and state not in ["busy", "menu"]:
+		show_menu()
 	if code == KEY_F11:
 		var full := get_window().mode == Window.MODE_FULLSCREEN
 		get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
