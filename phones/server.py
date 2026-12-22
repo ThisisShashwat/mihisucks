@@ -7,7 +7,7 @@
 # Every phone gets one fighter and can only press that fighter's buttons. Everybody else waits in line.
 import asyncio, json, os, pathlib, re, shutil, sys, time
 import segno
-from aiohttp import web
+from aiohttp import ClientError, ClientSession, web
 
 HERE = pathlib.Path(__file__).parent
 PORT = int(os.environ.get("CHOCO_PORT", 8137))
@@ -133,6 +133,18 @@ async def show_link():
     await tell_game(link=link, qr=rows)
 
 
+async def known(host):
+    # A new address takes a few seconds until the internet knows it. Whoever asks too early gets "does not exist", and
+    # the Wi-Fi remembers that for a while. So ask Cloudflare directly, and show the QR code only when it is there.
+    async with ClientSession(headers={"Accept": "application/dns-json"}) as client:
+        for _ in range(25):
+            try:
+                async with client.get("https://1.1.1.1/dns-query", params={"name": host, "type": "A"}) as answer:
+                    if (await answer.json(content_type=None)).get("Answer"): return
+            except (ClientError, ValueError, TimeoutError): pass
+            await asyncio.sleep(0.7)
+
+
 async def tunnel():
     global link
     while True:
@@ -146,6 +158,7 @@ async def tunnel():
                     found = (re.search(r"https://[-a-z0-9]+\.trycloudflare\.com", text) or [found])[0]
                     if found and not link and "Registered tunnel connection" in text:
                         patience.reschedule(None)
+                        await known(found.removeprefix("https://"))
                         link = found
                         print("PHONES:", link, flush=True)
                         await show_link()

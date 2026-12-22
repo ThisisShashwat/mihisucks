@@ -16,7 +16,9 @@ On Windows, with [uv](https://docs.astral.sh/uv/), [cloudflared](https://develop
 play.bat "C:\path\to\godot.exe"
 ```
 
-The title shows a QR code after about 10 seconds. Two people scan it, each gets a fighter, both press JUMP. Nobody has to install anything on the phone. A third phone waits in line and gets the next free seat.
+Play it alone or with two on one keyboard in the browser: https://shashwuut.itch.io/choco-ball-z (no phones there).
+
+The title shows a QR code after 10 to 30 seconds, as soon as the link really works. Two people scan it, each gets a fighter, both press JUMP. Nobody has to install anything on the phone. A third phone waits in line and gets the next free seat.
 
 On the laptop: **SWITCH ROLES** (F6) swaps the two fighters, **KICK ALL PHONES** (F7) frees both seats for new players, **END MATCH** (F8) ends a fight early and asks first. F5 starts the game again and keeps the phones and the QR code.
 

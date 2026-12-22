@@ -270,7 +270,7 @@ func draw_title() -> void:
 func draw_code() -> void:
 	if not phones.picture:
 		if ui.phone_mode:
-			ui.text(title, "QR CODE COMING...", Vector2(960, 620), 60, Color.WHITE)
+			ui.text(title, "QR CODE COMING, UP TO 30 SECONDS", Vector2(960, 620), 60, Color.WHITE)
 		return
 	const SIZE := 430.0
 	var at := Vector2(960 - SIZE / 2.0, 395)
