@@ -6,6 +6,7 @@ const SPARK := preload("res://shaders/spark.gdshader")
 const BEAM := preload("res://shaders/beam.gdshader")
 enum {STAR, RING, GLINT, SLASH, AURA, FLOOR}
 
+const STRAW := [Color("f2cf63"), Color("d9a93a"), Color("fbe9a0")]
 const CHOCOLATE := [Color("7a4526"), Color("5a2f1a"), Color("f6dcb0")]
 
 var spark_material := ShaderMaterial.new()

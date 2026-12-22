@@ -1,5 +1,5 @@
 extends SceneTree
-# Two bots play whole matches as fast as possible. Prints length, winner and what happened. Argument: number of matches.
+# Two bots play whole matches as fast as possible. Prints length, winner and what happened. Arguments: number of matches, "dummy" lets the training dummy play Meghana.
 var main: Node
 var counts := {}
 
@@ -23,6 +23,8 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	main.bot = press
+	main.menu.visible = false
+	main.meghana.dress(OS.get_cmdline_user_args().has("dummy"))
 	for scene in ["clash", "final_fart", "domain_expansion"]:
 		counts[scene] = 0
 	var games := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 3

@@ -37,6 +37,7 @@ func _initialize() -> void:
 	seed(11)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	main.menu.visible = false
 	await process_frame
 	main.tutorial.off = true
 	await seconds(1.6)

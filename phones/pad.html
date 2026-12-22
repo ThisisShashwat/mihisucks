@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>CHOCO BALL Z</title>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; background: #21132d; color: #fff; font: 900 5vmin Impact, "Arial Black", sans-serif; }
+  body { --tint: #ffcf3a; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 2vmin 4vmin; }
+  #who { font-size: 9vmin; color: var(--tint); }
+  #leave { font-size: 4vmin; padding: 2vmin 4vmin; border: 0; border-radius: 2vmin; background: #3a2352; color: #cbb8dd; font-family: inherit; }
+  #help { text-align: center; color: #cbb8dd; font-size: 4.2vmin; line-height: 1.5; padding: 0 3vmin; }
+  main { flex: 1; display: flex; gap: 4vmin; padding: 3vmin; align-items: stretch; min-height: 0; }
+  .side { flex: 1; display: flex; gap: 3vmin; min-width: 0; }
+  #move { flex-direction: row; }
+  #act { flex-direction: column; }
+  .key { flex: 1; display: grid; place-items: center; border-radius: 5vmin; background: #3a2352; border-bottom: 2vmin solid #180a24; font-size: 11vmin; pointer-events: none; }
+  #act .key { pointer-events: auto; }
+  #hit { flex: 1.5; background: var(--tint); color: #180a24; }
+  .key.on { filter: brightness(1.5); transform: translateY(1vmin) scale(.97); border-bottom-width: 1vmin; }
+  #hit.ult { animation: ult .25s infinite alternate; }
+  @keyframes ult { from { background: #fff } to { background: #ff3b3b } }
+  #cover { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 3vmin; background: #21132d; font-size: 8vmin; padding: 6vmin; }
+  #cover small { font-size: 5vmin; color: #ffcf3a; }
+  #cover[hidden] { display: none; }
+  @media (orientation: portrait) { main { flex: none; height: 62%; margin-top: auto; } }
+</style>
+<header><span id="who"></span><button id="leave">LEAVE</button></header>
+<p id="help">HIT &times;3 = COMBO &nbsp; JUMP + HIT = DIVE<br>HOLD AWAY = BLOCK &nbsp; BAR FULL: HIT = ULTIMATE</p>
+<main>
+  <div class="side" id="move"><div class="key" id="left">&#9664;</div><div class="key" id="right">&#9654;</div></div>
+  <div class="side" id="act"><div class="key" id="jump">JUMP</div><div class="key" id="hit">HIT</div></div>
+</main>
+<div id="cover"><div id="cover_text">CONNECTING&hellip;</div><small id="cover_more"></small></div>
+<script>
+const $ = id => document.getElementById(id);
+const id = new URLSearchParams(location.search).get("id") || (localStorage.pad ||= Math.random().toString(36).slice(2) + Date.now().toString(36));
+const NAMES = [["MIHI", "#9cff3b"], ["MEGHANA", "#ff4fa3"]];
+let ws, seat = -1, over = false, way = "", wake;
+
+function cover(text, more = "") { $("cover").hidden = !text; $("cover_text").textContent = text; $("cover_more").textContent = more; }
+function send(what) { if (ws?.readyState === 1 && seat >= 0) ws.send(what); }
+
+function connect() {
+  if (over || document.hidden || ws && ws.readyState < 2) return;
+  const mine = ws = new WebSocket(`${location.protocol.replace("http", "ws")}//${location.host}/pad?id=${id}`);
+  mine.onmessage = event => {
+    if (mine !== ws) return;
+    const news = JSON.parse(event.data);
+    if ("seat" in news) {
+      seat = news.seat; way = "";
+      $("who").textContent = NAMES[seat][0];
+      document.body.style.setProperty("--tint", NAMES[seat][1]);
+      cover("");
+      navigator.vibrate?.(80);
+    }
+    if (news.wait) { seat = -1; cover("YOU ARE NEXT IN LINE", `Place ${news.wait}. Keep this open.`); }
+    if (news.bye) leave("SOMEBODY ELSE'S TURN");
+    if ("ult" in news) { $("hit").classList.toggle("ult", news.ult); $("hit").textContent = news.ult ? "ULTIMATE!" : "HIT"; if (news.ult) navigator.vibrate?.([60, 40, 60]); }
+    if (news.buzz) navigator.vibrate?.(news.buzz);
+  };
+  mine.onclose = () => { if (mine !== ws || over) return; seat = -1; cover("RECONNECTING…"); setTimeout(connect, 500); };
+}
+
+function leave(text) { over = true; if (ws?.readyState === 1) { ws.send("leave"); ws.close(); } cover(text, "Tap to play again"); }
+$("leave").onclick = () => leave("THANKS FOR PLAYING!");
+$("cover").onclick = () => { if (over) { over = false; ws = null; cover("CONNECTING…"); connect(); } };
+
+// Moving: anywhere on the left half. The thumb can slide from one arrow to the other.
+const zone = $("move"); let thumb = null;
+function steer(now) {
+  if (now === way) return;
+  if (way) send(way + "0");
+  if (now) { send(now + "1"); navigator.vibrate?.(8); }
+  way = now;
+  $("left").classList.toggle("on", way === "L"); $("right").classList.toggle("on", way === "R");
+}
+const side = event => { const box = zone.getBoundingClientRect(); return event.clientX < box.left + box.width / 2 ? "L" : "R"; };
+zone.addEventListener("pointerdown", event => { thumb = event.pointerId; zone.setPointerCapture(thumb); steer(side(event)); });
+zone.addEventListener("pointermove", event => { if (event.pointerId === thumb) steer(side(event)); });
+for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) zone.addEventListener(end, event => { if (event.pointerId === thumb) { thumb = null; steer(""); } });
+
+for (const [key, button] of [["jump", "U"], ["hit", "D"]]) {
+  $(key).addEventListener("pointerdown", event => { event.preventDefault(); send(button); $(key).classList.add("on"); navigator.vibrate?.(12); stayAwake(); });
+  for (const end of ["pointerup", "pointercancel", "pointerleave"]) $(key).addEventListener(end, () => $(key).classList.remove("on"));
+}
+async function stayAwake() { if (!wake) { wake = true; try { wake = await navigator.wakeLock.request("screen"); wake.onrelease = () => wake = null; } catch { } } }
+
+document.addEventListener("contextmenu", event => event.preventDefault());
+document.addEventListener("touchmove", event => event.preventDefault(), { passive: false });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { steer(""); if (seat >= 0) ws?.close(); } else connect(); });
+connect();
+</script>
+</html>

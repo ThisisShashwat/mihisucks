@@ -11,15 +11,24 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	var start := Time.get_ticks_msec()
+	if a[1].begins_with("phone_"):
+		a[1] = a[1].trim_prefix("phone_")
+		main.ui.phone_mode = true
+		main.phones.here = [true, a[1] != "title"]
+	if a[1].begins_with("dummy_"):
+		a[1] = a[1].trim_prefix("dummy_")
+		main.mode = "pve"
+		main.meghana.dress(true)
+	if a[1] != "menu": main.menu.visible = false
 	match a[1]:
-		"title": pass
-		"lesson0", "lesson1", "lesson2", "lesson3":
-			main.state = "lesson"
+		"menu": main.phones.picture = main.phones.draw_code(range(33).map(func(y): return "".join(range(33).map(func(x): return str((x * y + x) % 2)))))
+		"title": main.show_title()
+		"pick":
+			main.on_mode_selected("pve")
+			main.get_ready(main.mihi)
+		"tutorial":
 			main.title.visible = false
-			main.cam.release()
-			main.tutorial.visible = true
-			main.tutorial.number = int(a[1][-1])
-			main.tutorial.teach(main.tutorial.LESSONS[int(a[1][-1])])
+			main.tutorial.run()
 		"intro": main.start_match()
 		_:
 			main.title.visible = false

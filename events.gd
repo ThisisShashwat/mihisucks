@@ -33,7 +33,11 @@ func tick(delta: float) -> void:
 func start(event: Array) -> void:
 	running = event[1]
 	lasts = 7.0
-	main.ui.slam(event[0], Vector2(960, 330), 190, Color("ffcf3a"), 0.9, 5)
+	var words: String = event[0]
+	for who in main.both:
+		if who.dummy:
+			words = words.replace(who.who.to_upper(), "DUMMY")
+	main.ui.slam(words, Vector2(960, 330), 190, Color("ffcf3a"), 0.9, 5)
 	main.sound.play("gong", 1.3)
 	match running:
 		"rain":

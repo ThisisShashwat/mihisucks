@@ -1,6 +1,6 @@
 # Choco Ball Z
 
-**mihi, the chocolate thief, against Meghana, queen of the stick.** A completely over the top 3D anime fight for two players on one keyboard. Farts are involved.
+**mihi, the chocolate thief, against Meghana, queen of the stick.** A completely over the top 3D anime fight for two players. **Scan the QR code and your phone is the controller.** Farts are involved.
 
 ![The best moments of a fight](demo.gif)
 
@@ -8,14 +8,24 @@
 
 Made at a Hack Club mini hackathon with Godot 4.8. *Warning: lots of flashing lights.*
 
-## Play it
+## Play it with phones
 
-You need two people, one keyboard, and [Godot 4.8](https://godotengine.org/download) (free, one file, nothing to install).
+On Windows, with [uv](https://docs.astral.sh/uv/), [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and Godot 4.8:
+
+```
+play.bat "C:\path\to\godot.exe"
+```
+
+The title shows a QR code after about 10 seconds. Two people scan it, each gets a fighter, both press JUMP. Nobody has to install anything on the phone. A third phone waits in line and gets the next free seat.
+
+## Play it on one keyboard
+
+You need [Godot 4.8](https://godotengine.org/download) (free, one file, nothing to install).
 
 1. On this page: green **Code** button, **Download ZIP**, then unzip it.
 2. Open Godot, click **Import**, and pick `project.godot` from the folder.
 3. Press **F5**. The first start takes a few seconds longer.
-4. Both players press jump. A tutorial of about 15 seconds shows the rest.
+4. Pick 2 PLAYERS and both press jump, or pick VS DUMMY to fight the training dummy alone. Two dummies show the moves first, in about 12 seconds.
 
 | | mihi | Meghana |
 |---|---|---|
@@ -23,7 +33,7 @@ You need two people, one keyboard, and [Godot 4.8](https://godotengine.org/downl
 | Jump | W | UP |
 | Hit | S | DOWN |
 
-SPACE = play again, ESC = new players, F11 = full screen.
+SPACE = play again, ESC = menu, F11 = full screen.
 
 ## How to win
 
@@ -46,12 +56,14 @@ First to 2 knock outs. A match takes 1 to 2 minutes.
 - `fighter.gd`: moving, hitting, getting hit. Numbers for damage and reach are in `KIT`.
 - `fx.gd`, `stage.gd`, `camera.gd`, `screen.gd`, `sound.gd`: stars and puffs, arena and light moods, camera, words and bars, sounds.
 - `director.gd`: the scripted scenes, written like a storyboard: cut, pose, sound, wait.
-- `events.gd`: the random events. `tutorial.gd`: the four lessons. `main.gd`: match, keys, rules.
+- `events.gd`: the random events. `tutorial.gd`: two dummies show the moves. `menu.gd`: the first screen. `dummy.gd`: how the training dummy fights. `main.gd`: match, keys, rules.
+- `phones/server.py`: serves the controller page (`phones/pad.html`), opens the tunnel, starts the game. `phones.gd` is the game's side of it.
 - Sounds: `sfx/`, swap a WAV and keep its name. Faces: `faces/<who>_<mood>.png`, 512 x 512, see-through around the face, eyes in the middle.
 
 ## Tests
 
 - `tests/keys.gd`: plays with real key presses and checks the rules.
+- `uv run phones/test.py <godot>`: three fake phones play the real game through the real tunnel.
 - `tests/speed.gd`: frames per second and the slowest moments.
 - `tests/bots.gd -- 3`: bots play 3 matches, prints length and what happened.
 - `tests/look.gd`: contact sheet of animations. `tests/shots.gd`: pictures of one scene. `tests/trailer.gd`: the best bits in a row.

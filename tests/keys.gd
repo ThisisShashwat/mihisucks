@@ -30,29 +30,29 @@ func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	for i in 20: await process_frame
+	check("starts with the menu", main.state == "menu" and main.menu.visible)
+	await hold([KEY_RIGHT], 2)
+	await hold([KEY_SPACE], 2)
+	check("RIGHT and SPACE pick the dummy mode", main.state == "title" and main.mode == "pve")
+	await hold([KEY_UP], 3)
+	check("jump picks Meghana, mihi becomes the dummy", await until(func(): return main.mihi.dummy and not main.meghana.dummy, 120))
+	check("dummy mode starts the tutorial", await until(func(): return main.state == "lesson", 300))
+	await hold([KEY_SPACE], 2)
+	check("the dummy fights: Meghana loses life", await until(func(): return main.meghana.hp < 100.0, 1500) and main.mihi.dummy)
+	await until(func(): return main.state == "fight", 900)
+	await hold([KEY_ESCAPE], 3)
+	check("ESC goes to the menu", main.state == "menu")
+	await hold([KEY_A], 2)
+	await hold([KEY_ENTER], 2)
+	check("A and ENTER pick two players, no dummy left", main.state == "title" and main.mode == "pvp" and not main.mihi.dummy)
+	for i in 20: await process_frame
 	await hold([KEY_W], 3)
 	check("one player alone does not start", main.state == "title" and main.ready_up.mihi)
 	await hold([KEY_UP], 3)
 	check("both ready starts the tutorial", await until(func(): return main.state == "lesson", 300))
-	for k in 14:
-		if main.tutorial.done.mihi and main.tutorial.done.meghana: break
-		await hold([KEY_S, KEY_DOWN], 2)
-		for i in 5: await process_frame
-	check("three hits each finish lesson 1", await until(func(): return main.tutorial.number == 1, 90))
-	for i in 10: await process_frame
-	await hold([KEY_W, KEY_UP], 8)
-	await hold([KEY_S, KEY_DOWN], 3)
-	check("jump and hit finish lesson 2", await until(func(): return main.tutorial.number == 2, 120))
-	for i in 10: await process_frame
-	key(KEY_RIGHT, true)
-	await hold([KEY_S], 3)
-	check("Meghana's block finishes lesson 3", await until(func(): return main.tutorial.number == 3, 120))
-	key(KEY_RIGHT, false)
-	for i in 10: await process_frame
-	key(KEY_A, true)
-	await hold([KEY_DOWN], 3)
-	check("mihi's block finishes the tutorial, the match starts", await until(func(): return main.state == "fight", 1200))
-	key(KEY_A, false)
+	check("two dummies show it", main.mihi.dummy and main.meghana.dummy)
+	check("the tutorial ends by itself, the match starts", await until(func(): return main.state == "fight", 1500))
+	check("the real ones are back", not main.mihi.dummy and not main.meghana.dummy)
 	check("the match starts with full life and empty meters", main.mihi.hp == 100.0 and main.meghana.hp == 100.0 and main.mihi.meter == 0.0)
 	main.events.wait_left = 99.0
 	main.chocolate_in = 99.0
@@ -99,13 +99,15 @@ func _initialize() -> void:
 	await hold([KEY_SPACE], 3)
 	check("SPACE plays again", await until(func(): return main.state == "fight" and main.ui.wins == [0, 0], 900))
 	await hold([KEY_ESCAPE], 3)
-	check("ESC goes to the title", main.state == "title" and Engine.time_scale == 1.0)
+	check("ESC goes to the menu again", main.state == "menu" and Engine.time_scale == 1.0)
 	for i in 30: await process_frame
+	await hold([KEY_SPACE], 2)
 	await hold([KEY_W, KEY_UP], 3)
 	await until(func(): return main.state == "lesson", 300)
 	await hold([KEY_ESCAPE], 3)
 	for i in 60: await process_frame
-	check("ESC leaves the tutorial", main.state == "title" and not main.tutorial.visible)
+	check("ESC leaves the tutorial", main.state == "menu" and not main.tutorial.visible)
+	await hold([KEY_SPACE], 2)
 	await hold([KEY_W, KEY_UP], 3)
 	await until(func(): return main.state == "lesson", 300)
 	await hold([KEY_SPACE], 3)

@@ -8,8 +8,12 @@ const FACE_SHADER := preload("res://shaders/face.gdshader")
 const RAINBOW := [Color("ff3b3b"), Color("ff8c1a"), Color("ffd91a"), Color("38c94b"), Color("1aa7ff"), Color("6a4cff"), Color("e04cd0")]
 const LOOKS := {
 	mihi = {skin = Color("d39a6a"), top = Color("33334c"), legs = Color("262638"), shorts = false, shoe = Color("1c1c28"), sole = Color("f2f2f2")},
+	dummy = {skin = Color("d8b076"), top = Color("c79a5c"), legs = Color("b98a4e"), shorts = false, shoe = Color("8a5a2e"), sole = Color("5e3a1c")},
 	meghana = {skin = Color("cf9363"), top = Color("f8e6b4"), legs = Color("a9adb8"), shorts = true, shoe = Color("f4f4f0"), sole = Color("c9ccd4")},
 }
+const STRAW := [Color("f2cf63"), Color("d9a93a"), Color("fbe9a0")]
+const WOOD := Color("9a6233")
+const ROPE := Color("efe0b4")
 const MOODS := ["idle", "fight", "yell", "strain", "glint", "grin", "shock", "hurt", "ko", "full", "happy"]
 const HEAD := 0.42
 const HEAD_AT := Vector3(0, 0.45, 0.02)
@@ -25,6 +29,7 @@ const FPS := 20.0  # Poses change this often, like drawn frames. Movement throug
 static var pictures := {}  # Keeps the faces in memory.
 
 var who := ""
+var dummy := false
 var clip: Array = []
 var looping := false
 var speed := 1.0
@@ -51,12 +56,13 @@ var face := MeshInstance3D.new()
 var meshes: Array[MeshInstance3D] = []
 
 
-func _init(name_: String) -> void:
+func _init(name_: String, dummy_ := false) -> void:
 	who = name_
+	dummy = dummy_
 	spin.position.y = 0.95
 	add_child(spin)
 	spin.add_child(hips)
-	var look: Dictionary = LOOKS[who]
+	var look: Dictionary = LOOKS.dummy if dummy else LOOKS[who]
 	joint("torso", hips, Vector3.ZERO)
 	joint("head", joints.torso, Vector3(0, 0.62, 0))
 	for side in [["l", 1.0], ["r", -1.0]]:
@@ -92,11 +98,13 @@ func build_torso(look: Dictionary) -> void:
 	var top: Color = look.top
 	var parts := [Build.limb(Vector3(0, 0.18, 0), Vector3(0, 0.4, 0), 0.23, top), Build.limb(Vector3(-0.17, 0.47, 0), Vector3(0.17, 0.47, 0), 0.12, top),
 		Build.limb(Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), 0.09, look.skin)]
-	if who == "meghana":
+	if dummy:
+		parts += post()
+	elif who == "meghana":
 		parts.append(Build.ball(Vector3(0.1, 0.42, 0.2), 0.06, Color("f59a23"), Vector3(1, 1, 0.4), 8))
 	part(joints.torso, parts)
 	part(hips, [Build.limb(Vector3(-0.08, 0.0, 0), Vector3(0.08, 0.0, 0), 0.21, look.legs)])
-	belly = part(joints.torso, [Build.ball(Vector3(0, 0, 0), 0.25, top, Vector3(1, 0.95, 1))])
+	belly = part(joints.torso, [Build.ball(Vector3(0, 0, 0), 0.25, top, Vector3(1, 0.95, 1))] + (target() if dummy else []))
 	belly.position = Vector3(0, 0.17, 0.07 if who == "mihi" else 0.02)
 
 
@@ -113,8 +121,12 @@ func build_head(look: Dictionary) -> void:
 	joints.head.add_child(face)
 	hair.position = HEAD_AT
 	joints.head.add_child(hair)
-	hair_normal = part(hair, wig() if who == "mihi" else curls())
-	hair_super = part(hair, spikes() if who == "mihi" else snakes(), Build.toon(0.75))
+	if dummy:
+		hair_normal = part(hair, straw_hair())
+		hair_super = part(hair, spikes(STRAW), Build.toon(0.75))
+	else:
+		hair_normal = part(hair, wig() if who == "mihi" else curls())
+		hair_super = part(hair, spikes(RAINBOW) if who == "mihi" else snakes(), Build.toon(0.75))
 	hair_super.visible = false
 
 
@@ -172,13 +184,13 @@ func curls() -> Array:
 
 
 # Super mihi: the wig stands up in rainbow spikes.
-func spikes() -> Array:
+func spikes(colors: Array) -> Array:
 	var parts := []
 	for d in directions(64):
 		if hairy(d, -0.25):
 			var stripe := int(floorf((atan2(d.y + 0.35, d.x) / PI + 0.02) * 6.99))
 			var up: Vector3 = (d * Vector3(1.0, 0.8, 0.8) + Vector3(0, 0.75, -0.25)).normalized()
-			parts.append(Build.cone(d * 0.36, d * 0.36 + up * (0.62 + 0.3 * maxf(d.y, 0.0) + 0.1 * sin(parts.size() * 9.0)), 0.16, RAINBOW[clampi(stripe, 0, 6)]))
+			parts.append(Build.cone(d * 0.36, d * 0.36 + up * (0.62 + 0.3 * maxf(d.y, 0.0) + 0.1 * sin(parts.size() * 9.0)), 0.16, colors[clampi(stripe, 0, 6) % colors.size()]))
 	return parts
 
 
@@ -198,7 +210,58 @@ func snakes() -> Array:
 	return parts
 
 
+# ---------- the training dummy ----------
+# A bundle of straw sticking out around a point.
+func tuft(at: Vector3, way: Vector3, count: int, long: float, wide := 0.7) -> Array:
+	var turn := Build.aim(way)
+	return range(count).map(func(i):
+		var a: float = i * 2.39996
+		var out: Vector3 = turn * Vector3(cos(a) * wide, 1.0, sin(a) * wide).normalized()
+		return Build.cone(at, at + out * long * (0.75 + 0.25 * sin(i * 5.0)), 0.035, STRAW[i % 3]))
+
+
+# A rope tied around a limb that points along y.
+func rope(at: Vector3, r: float) -> Array:
+	return [Build.ball(at, r, ROPE, Vector3(1, 0.22, 1), 12), Build.ball(at + Vector3(0, 0.035, 0), r, ROPE.lightened(0.2), Vector3(1, 0.2, 1), 12)]
+
+
+# The wooden cross on its back, ropes, a patch, and straw at the neck.
+func post() -> Array:
+	var parts := [Build.limb(Vector3(-0.46, 0.5, -0.13), Vector3(0.46, 0.5, -0.13), 0.055, WOOD), Build.limb(Vector3(0, -0.05, -0.24), Vector3(0, 0.62, -0.17), 0.06, WOOD),
+		Build.box(Vector3(0.13, 0.42, 0.2), Vector3(0.13, 0.13, 0.05), Color("4f7fae"), Basis(Vector3.BACK, 0.2))]
+	return parts + rope(Vector3(0, 0.37, 0), 0.25) + rope(Vector3(0, 0.63, 0), 0.13) + tuft(Vector3(0, 0.6, 0), Vector3.UP, 13, 0.24, 1.6)
+
+
+func target() -> Array:
+	var parts := []
+	for ring in [[0.2, 0.15, 0.55, Color.WHITE], [0.15, 0.18, 0.62, Color("e8333f")], [0.095, 0.215, 0.75, Color.WHITE], [0.045, 0.255, 1.0, Color("e8333f")]]:
+		parts.append(Build.ball(Vector3(0, 0.02, ring[1]), ring[0], ring[3], Vector3(1, 1, ring[2]), 16))
+	return parts
+
+
+# A red headband with two loose ends, straw out of the open sack, and a seam.
+func straw_hair() -> Array:
+	var red := Color("e8333f")
+	var parts := [Build.ball(Vector3(0, 0.23, 0), 0.378, red, Vector3(1, 0.17, 0.99), 20), Build.ball(Vector3(0, 0.23, -0.38), 0.075, red, Vector3.ONE, 8),
+		Build.cone(Vector3(0.24, 0.02, -0.72), Vector3(0, 0.23, -0.38), 0.075, red, 0.03), Build.cone(Vector3(0.05, -0.12, -0.7), Vector3(0, 0.23, -0.38), 0.075, red, 0.03)]
+	parts += rope(Vector3(0, 0.39, 0), 0.17) + tuft(Vector3(0, 0.36, 0), Vector3.UP, 17, 0.42, 0.75)
+	for i in 5:
+		parts.append(Build.box(Vector3(0.405, 0.1 - i * 0.075, -0.06 - 0.012 * i), Vector3(0.03, 0.02, 0.1), Color("4a2d16")))
+	return parts
+
+
+func build_dummy_arm(side: String) -> void:
+	part(joints["arm_" + side], [Build.limb(Vector3.ZERO, Vector3(0, -UPPER, 0), 0.07, WOOD), Build.ball(Vector3.ZERO, 0.125, LOOKS.dummy.top, Vector3.ONE, 10)] + rope(Vector3(0, -0.1, 0), 0.095))
+	var hand := Vector3(0, -FORE - 0.06, 0)
+	part(joints["fore_" + side], [Build.limb(Vector3.ZERO, Vector3(0, -FORE, 0), 0.066, WOOD), Build.ball(Vector3.ZERO, 0.085, WOOD.darkened(0.25), Vector3.ONE, 10), Build.ball(hand, 0.15, LOOKS.dummy.skin, Vector3(0.95, 1, 1), 12)]
+		+ rope(hand + Vector3(0, 0.12, 0), 0.1) + tuft(hand + Vector3(0, 0.1, 0), Vector3.UP, 9, 0.17, 1.3))
+	if side == "r" and who == "meghana":
+		build_stick(hand)
+
+
 func build_arm(look: Dictionary, side: String) -> void:
+	if dummy:
+		return build_dummy_arm(side)
 	part(joints["arm_" + side], [Build.limb(Vector3.ZERO, Vector3(0, -UPPER, 0), 0.075, look.skin), Build.cone(Vector3(0, -0.2, 0), Vector3(0, 0.03, 0), 0.135, look.top, 0.11), Build.ball(Vector3.ZERO, 0.115, look.top, Vector3.ONE, 10)])
 	var hand := Vector3(0, -FORE - 0.06, 0)
 	var parts := [Build.limb(Vector3.ZERO, Vector3(0, -FORE, 0), 0.07, look.skin), Build.ball(hand, 0.125, look.skin, Vector3(0.95, 1, 1), 12),
@@ -226,7 +289,9 @@ func build_leg(look: Dictionary, side: String) -> void:
 		thigh = [Build.limb(Vector3.ZERO, Vector3(0, -THIGH, 0), 0.09, look.skin), Build.cone(Vector3(0, -0.24, 0), Vector3(0, 0.05, 0), 0.155, look.legs, 0.14)]
 		lower = look.skin
 	part(joints["leg_" + side], thigh)
-	part(joints["shin_" + side], [Build.limb(Vector3.ZERO, Vector3(0, -SHIN + 0.04, 0), 0.085 if look.shorts else 0.105, lower),
+	if dummy:
+		lower = WOOD
+	part(joints["shin_" + side], (rope(Vector3(0, -SHIN + 0.09, 0), 0.115) + tuft(Vector3(0, -SHIN + 0.07, 0), Vector3.UP, 9, 0.18, 1.3) if dummy else []) + [Build.limb(Vector3.ZERO, Vector3(0, -SHIN + 0.04, 0), 0.085 if look.shorts or dummy else 0.105, lower),
 		Build.limb(Vector3(0, -SHIN - 0.01, -0.03), Vector3(0, -SHIN - 0.02, 0.14), 0.095, look.shoe), Build.box(Vector3(0, -SHIN - 0.095, 0.06), Vector3(0.18, 0.05, 0.36), look.sole)])
 
 
@@ -241,7 +306,7 @@ static func load_faces() -> void:
 func set_face(mood: String) -> void:
 	if mood != face_name:
 		face_name = mood
-		face.material_override.set_shader_parameter("picture", load("res://faces/%s_%s.png" % [who, mood]))
+		face.material_override.set_shader_parameter("picture", load("res://faces/%s_%s.png" % ["dummy" if dummy else who, mood]))
 
 
 func go_super(on: bool) -> void:

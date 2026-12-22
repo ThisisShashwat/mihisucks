@@ -10,9 +10,6 @@ const KEYS := {
 	meghana = {left = KEY_LEFT, right = KEY_RIGHT, up = KEY_UP, down = KEY_DOWN},
 }
 
-var game_mode := "pvp"
-
-const Menu := preload("res://menu.gd")
 var stage := preload("res://stage.gd").new()
 var fx := Fx.new()
 var cam := preload("res://camera.gd").new()
@@ -24,7 +21,8 @@ var mihi := Fighter.new("mihi")
 var meghana := Fighter.new("meghana")
 var both := [mihi, meghana]
 var shadows: Array = []
-var state := "title"  # title, lesson, busy, fight, over
+var state := "menu"  # menu, title, lesson, busy, fight, over
+var mode := "pvp"  # pvp = two players, pve = one player against the training dummy
 var ready_up := {mihi = false, meghana = false}
 var fresh := {}  # Keys that went down since the last tick.
 var bot: Callable  # Only tests set this: bot.call(fighter) returns a pad.
@@ -34,8 +32,12 @@ var clash_in := 0.0
 var round_ := 1
 var round_time := 0.0  # Hits get stronger the longer a round takes, so a match stays under two minutes.
 var over_time := 0.0
+var alone_for := 0.0  # Seconds without any phone or key, while the QR code is in use.
 var title := Control.new()
 var tutorial := preload("res://tutorial.gd").new()
+var menu := preload("res://menu.gd").new()
+var brain := preload("res://dummy.gd").new()
+var phones := preload("res://phones.gd").new()
 
 
 func _ready() -> void:
@@ -60,30 +62,13 @@ func _ready() -> void:
 	ui.add_child(title)
 	ui.add_child(tutorial)
 	title.draw.connect(draw_title)
-
-	director.warm_up()
-	show_menu()
-
-
-func show_menu() -> void:
-	state = "menu"
-	title.visible = false
-	ui.bars.visible = false
-
-	var menu := Menu.new()
+	menu.build(ui.font)
 	add_child(menu)
+	phones.main = self
+	add_child(phones)
 	menu.mode_selected.connect(on_mode_selected)
-
-func on_mode_selected(mode: String) -> void:
-	game_mode = mode
-
-	match mode:
-		"pvp":
-			show_title()
-
-		"pve":
-			print("PvE selected")
-			show_title()
+	show_menu()
+	director.warm_up()
 
 
 # ---------- keys ----------
@@ -91,31 +76,103 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
 	var code: int = event.physical_keycode
-	fresh[code] = true
 	if code == KEY_ESCAPE and state not in ["busy", "menu"]:
 		show_menu()
+	if code == KEY_F5:  # phones/server.py starts it again, the phones stay connected.
+		get_tree().quit(7)
 	if code == KEY_F11:
 		var full := get_window().mode == Window.MODE_FULLSCREEN
 		get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
 	if state == "over" and code in [KEY_SPACE, KEY_ENTER]:
 		start_match()
+	tap(code)
+
+
+func tap(code: int) -> void:
+	alone_for = 0.0
+	fresh[code] = true
 	for who in both:
+		if who.dummy:
+			continue
 		if code == KEYS[who.who].down:
 			director.presses[who.who] += 1
 		if state == "title" and code == KEYS[who.who].up and not ready_up[who.who]:
 			get_ready(who)
 
 
+# ---------- phones: 0 is mihi, 1 is Meghana ----------
+func joined(i: int) -> void:
+	sound.play("star", 1.0 + i * 0.2)
+	ui.flash(0.1)
+	fx.spark(Fx.RING, both[i].chest(), 5, ui.TINT[both[i].who], 0.4)
+	if state == "menu" and phones.here[0] and phones.here[1]:
+		on_mode_selected("pvp")
+
+
+# Whoever leaves before the start is not ready any more.
+func left(i: int) -> void:
+	var who: Node3D = both[i]
+	if state == "title" and not both[1 - i].dummy and not who.dummy:
+		ready_up[who.who] = false
+		who.act("stand", true)
+
+
+# Everybody walked away: back to the menu with the QR code.
+func watch_for_players(delta: float) -> void:
+	alone_for = 0.0 if phones.here[0] or phones.here[1] or not phones.picture else alone_for + delta
+	if alone_for > 20.0 and state in ["fight", "title"]:
+		alone_for = 0.0
+		show_menu()
+
+
+func phone_step(step: int) -> void:
+	if state == "menu":
+		menu.move(step)
+
+
+func phone_tap(i: int, key: String) -> void:
+	if state == "menu":
+		menu.press()
+	elif state == "lesson":
+		tutorial.skip(i, key)
+	elif state == "over":
+		if over_time > 1.5:
+			if key == "down":
+				start_match()
+			else:
+				show_menu()
+	else:
+		tap(KEYS[both[i].who][key])
+
+
 func pad(who: Node3D) -> Dictionary:
+	if state == "lesson":
+		return tutorial.pad(who)
+	if who.dummy:
+		return brain.press(who, round_, get_process_delta_time())
 	if bot:
 		return bot.call(who)
 	var k: Dictionary = KEYS[who.who]
-	return {way = float(Input.is_physical_key_pressed(k.right)) - float(Input.is_physical_key_pressed(k.left)), up = fresh.has(k.up), down = fresh.has(k.down), away = false}
+	return {way = clampf(float(Input.is_physical_key_pressed(k.right)) - float(Input.is_physical_key_pressed(k.left)) + phones.way(both.find(who)), -1.0, 1.0), up = fresh.has(k.up), down = fresh.has(k.down), away = false}
 
 
-# ---------- title ----------
+# ---------- menu and title ----------
+func show_menu() -> void:
+	show_title()
+	state = "menu"
+	menu.open()
+
+
+func on_mode_selected(mode_: String) -> void:
+	mode = mode_
+	sound.play("taiko")
+	ui.flash(0.1)
+	show_title()
+
+
 func show_title() -> void:
 	state = "title"
+	menu.visible = false
 	events.stop()
 	ready_up = {mihi = false, meghana = false}
 	clear_chocolates()
@@ -125,6 +182,7 @@ func show_title() -> void:
 	title.visible = true
 	stage.mood("sunset", 0.3)
 	for i in 2:
+		both[i].dress(false)
 		both[i].reset(-1.9 if i == 0 else 1.9)
 		both[i].enter("script", "stand", true)
 		both[i].meter = 0.0
@@ -137,11 +195,28 @@ func get_ready(who: Node3D) -> void:
 	sound.play("taiko")
 	ui.flash(0.1)
 	fx.spark(Fx.RING, who.chest(), 5, ui.TINT[who.who], 0.4)
+	if mode == "pve":
+		await director.wait(0.35)
+		become_dummy(who.foe)
 	if ready_up.mihi and ready_up.meghana:
 		state = "busy"
-		await director.wait(1.0)
+		await director.wait(1.0 if mode == "pvp" else 1.7)
 		if await tutorial.run():
 			start_match()
+
+
+# The one nobody plays turns into straw and burlap.
+func become_dummy(who: Node3D) -> void:
+	ready_up[who.who] = true
+	who.dress(true)
+	who.act("intro")
+	sound.play("pop", 0.7)
+	sound.play("smash")
+	cam.shake = 0.8
+	ui.flash(0.15)
+	fx.impact(who.chest(), Color("ffcf3a"), true)
+	fx.chunks(who.chest(), 26, 9.0, Fx.STRAW)
+	fx.puff(who.chest(), Color("e8c56a"), 0.5, 9, 1.6)
 
 
 func draw_title() -> void:
@@ -151,25 +226,53 @@ func draw_title() -> void:
 	title.draw_string_outline(ui.font, Vector2(-900, 70), "CHOCO BALL Z", HORIZONTAL_ALIGNMENT_CENTER, 1800, 250, 26, Color("ff3b3b"))
 	title.draw_string(ui.font, Vector2(-900, 70), "CHOCO BALL Z", HORIZONTAL_ALIGNMENT_CENTER, 1800, 250, Color("ffcf3a"))
 	title.draw_set_transform(Vector2.ZERO)
+	draw_code()
+	if state == "menu":
+		return
+	var alone := mode == "pve"
+	if alone and not ready_up.mihi and not ready_up.meghana:
+		ui.text(title, "WHO ARE YOU? THE OTHER ONE IS THE DUMMY", Vector2(960, 990), 50, Color("ffcf3a"))
 	for i in 2:
 		var who: String = both[i].who
 		var x := 330.0 + i * 1260.0
 		var tint: Color = ui.TINT[who]
 		var keys: Array = [["W", "A", "S", "D"], ["↑", "←", "↓", "→"]][i]
 		if ready_up[who]:
-			ui.text(title, "READY!", Vector2(x, 900), 130, tint)
+			ui.text(title, "DUMMY!" if both[i].dummy else "READY!", Vector2(x, 900), 130, tint)
+			continue
+		if ui.phone_mode:
+			if phones.here[i]:
+				ui.phone(title, Vector2(x, 790), "jump", tint, 1.5, fmod(ui.beat, 0.6) < 0.2)
+				ui.text(title, "PRESS JUMP!", Vector2(x, 1010), 100, tint)
+			elif not (alone and phones.here[1 - i]):
+				ui.text(title, "SCAN!", Vector2(x, 900), 130, Color.WHITE)
 			continue
 		ui.key(title, Vector2(x, 800), keys[0], tint, 1.1, fmod(ui.beat, 0.8) < 0.2)
 		for k in 3:
 			ui.key(title, Vector2(x - 110 + k * 110, 910), keys[1 + k], tint, 1.1)
-		ui.text(title, "JUMP = READY", Vector2(x, 725), 50, Color.WHITE)
+		ui.text(title, "JUMP = ME!" if alone else "JUMP = READY", Vector2(x, 725), 50, Color.WHITE)
 		ui.text(title, "HIT", Vector2(x, 1025), 50, tint)
+
+
+func draw_code() -> void:
+	if not phones.picture:
+		if ui.phone_mode:
+			ui.text(title, "QR CODE COMING...", Vector2(960, 620), 60, Color.WHITE)
+		return
+	const SIZE := 430.0
+	var at := Vector2(960 - SIZE / 2.0, 395)
+	title.draw_style_box(ui.plate(Color("180a24"), 26), Rect2(at - Vector2(16, 16), Vector2(SIZE + 32, SIZE + 32)))
+	title.draw_style_box(ui.plate(Color("ffcf3a"), 20), Rect2(at - Vector2(8, 8), Vector2(SIZE + 16, SIZE + 16)))
+	title.draw_texture_rect(phones.picture, Rect2(at, Vector2(SIZE, SIZE)), false)
+	var someone: bool = phones.here[0] or phones.here[1]
+	ui.text(title, "◀ ▶ = CHOOSE, HIT = START" if state == "menu" and someone else "SCAN = YOUR PHONE IS THE CONTROLLER", Vector2(960, 895), 50, Color.WHITE)
 
 
 # ---------- match ----------
 func start_match() -> void:
 	state = "busy"
 	title.visible = false
+	menu.visible = false
 	ui.clear_words()
 	ui.wins = [0, 0]
 	round_ = 1
@@ -204,6 +307,7 @@ func start_round() -> void:
 
 func _process(delta: float) -> void:
 	title.queue_redraw()
+	watch_for_players(delta)
 	for i in 2:
 		var who: Node3D = both[i]
 		shadows[i].position = Vector3(who.position.x, 0.03, who.position.z)
@@ -212,7 +316,11 @@ func _process(delta: float) -> void:
 	if state == "over":
 		over_time += delta
 		if over_time > 25.0:  # Everybody left.
-			show_title()
+			show_menu()
+	if ui.mash_bar.visible:
+		for who in both:
+			if who.dummy:
+				director.presses[who.who] += brain.mash(round_, delta / Engine.time_scale)
 	if state not in ["fight", "lesson"]:
 		fresh.clear()
 		return
@@ -264,8 +372,11 @@ func on_strike(me: Node3D, move: int) -> void:
 	me.meter = minf(me.meter + hurt * 1.1, 100.0)
 	var big := result == "launch"
 	fx.impact(at, ui.TINT[me.who], big)
+	if foe.dummy:
+		fx.chunks(at, 12 if big else 5, 7.0, Fx.STRAW)
 	sound.play("smash" if big else "punch")
 	cam.shake = maxf(cam.shake, 0.8 if big else 0.3)
+	phones.say(both.find(foe), {buzz = 160 if big else 50})
 	director.slow(0.05, 0.13 if big else 0.06)
 	foe.body.set_flash(1.0)
 	get_tree().create_timer(0.05, true, false, true).timeout.connect(foe.body.set_flash.bind(0.0))
@@ -329,11 +440,11 @@ func check_end() -> void:
 
 func finish(winner: Node3D) -> void:
 	director.celebrate(winner)
-	ui.slam(winner.who.to_upper(), Vector2(1330, 400), 330 if winner == mihi else 260, ui.TINT[winner.who], 60.0, -5)
+	ui.slam(winner.called(), Vector2(1330, 400), 330 if winner.called() == "MIHI" else 260, ui.TINT[winner.who], 60.0, -5)
 	ui.slam("WINS!", Vector2(1360, 680), 300, Color.WHITE, 60.0, -5)
 	await director.wait(0.7)
-	ui.slam("SPACE = AGAIN", Vector2(1350, 890), 80, Color.WHITE, 60.0, 0)
-	ui.slam("ESC = NEW PLAYERS", Vector2(1350, 1015), 60, Color("ffcf3a"), 60.0, 0)
+	ui.slam("HIT = AGAIN" if ui.phone_mode else "SPACE = AGAIN", Vector2(1350, 890), 80, Color.WHITE, 60.0, 0)
+	ui.slam("JUMP = MENU" if ui.phone_mode else "ESC = MENU", Vector2(1350, 1015), 60, Color("ffcf3a"), 60.0, 0)
 	over_time = 0.0
 	state = "over"
 

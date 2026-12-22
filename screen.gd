@@ -7,6 +7,7 @@ const TINT := {mihi = Color("9cff3b"), meghana = Color("ff4fa3")}
 const KEYS := {mihi = "S", meghana = "↓"}
 
 var fighters: Array = []
+var phone_mode := OS.get_environment("CHOCO_PHONES") != ""  # Hints show the phone instead of the keyboard.
 var wins := [0, 0]
 var ink := ColorRect.new()
 var lines := ColorRect.new()
@@ -104,16 +105,16 @@ func menace(text: String, color: Color, count := 7, seconds := 1.0) -> void:
 		tween.tween_callback(node.queue_free)
 
 
-func name_card(who: String, title: String, right: bool) -> void:
+func name_card(who: Node3D, title: String, right: bool) -> void:
 	var x := 1340.0 if right else 580.0
-	slam(who.to_upper(), Vector2(x, 760), 230, TINT[who], 0.95, -5.0)
+	slam(who.called(), Vector2(x, 760), 230, TINT[who.who], 0.95, -5.0)
 	slam(title, Vector2(x + 30, 920), 78, Color.WHITE, 0.95, -5.0)
 
 
 # Writes centred at `at` while something is being drawn.
 func text(on: Control, what: String, at: Vector2, size: int, color: Color) -> void:
-	on.draw_string_outline(font, at + Vector2(-500, 0), what, HORIZONTAL_ALIGNMENT_CENTER, 1000, size, size / 4, Color("180a24"))
-	on.draw_string(font, at + Vector2(-500, 0), what, HORIZONTAL_ALIGNMENT_CENTER, 1000, size, color)
+	on.draw_string_outline(font, at + Vector2(-940, 0), what, HORIZONTAL_ALIGNMENT_CENTER, 1880, size, size / 4, Color("180a24"))
+	on.draw_string(font, at + Vector2(-940, 0), what, HORIZONTAL_ALIGNMENT_CENTER, 1880, size, color)
 
 
 func clear_words() -> void:
@@ -180,15 +181,15 @@ func draw_bars() -> void:
 		var mx := x + wide - 468 if not right else x + 24
 		slab(bars, mx - 5, 113, 470, 32, Color("180a24"), 14)
 		slab(bars, mx if right else mx + 460 - m, 118, m, 22, tint if not full or fmod(beat, 0.16) < 0.08 else Color.WHITE, 10)
-		bars.draw_string_outline(font, Vector2(x if not right else x + wide - 300, 166), f.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 300, 50, 14, Color("180a24"))
-		bars.draw_string(font, Vector2(x if not right else x + wide - 300, 166), f.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 300, 50, tint)
+		bars.draw_string_outline(font, Vector2(x if not right else x + wide - 300, 166), f.called(), HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 300, 50, 14, Color("180a24"))
+		bars.draw_string(font, Vector2(x if not right else x + wide - 300, 166), f.called(), HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 300, 50, tint)
 		for k in 2:
 			var at := Vector2(x + wide + 62 + k * 0.0, 60 + k * 62) if not right else Vector2(x - 40, 60 + k * 62)
 			bars.draw_circle(at, 25, Color("180a24"))
 			bars.draw_circle(at, 18, Color("ffcf3a") if wins[i] > k else Color("5b4a6b"))
 		if full:
 			var bounce := absf(sin(beat * 7.0)) * 18.0
-			key(bars, Vector2(330 if not right else 1590, 260 - bounce), KEYS[f.who], tint, 1.3)
+			hint(bars, Vector2(330 if not right else 1590, 260 - bounce), "hit", KEYS[f.who], tint, 1.3)
 			var where := Vector2(400 if not right else 1160, 285 - bounce)
 			bars.draw_string_outline(font, where, "ULTIMATE!", HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 360, 74, 22, Color("180a24"))
 			bars.draw_string(font, where, "ULTIMATE!", HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 360, 74, Color.WHITE)
@@ -202,6 +203,31 @@ func key(on: Control, at: Vector2, text: String, tint: Color, size := 1.0, down 
 	var letters: Font = font if text.length() > 0 and text.unicode_at(0) < 256 else kana
 	var px := int(56 * size)
 	on.draw_string(letters, at + press + Vector2(-half.x, px * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, half.x * 2, px, Color("180a24"))
+
+
+# The button to press: on a little phone that looks like the real controller, or as a key.
+func hint(on: Control, at: Vector2, button: String, letter: String, tint: Color, size := 1.0, down := false) -> void:
+	if phone_mode:
+		phone(on, at, button, tint, size, down)
+	else:
+		key(on, at, letter, tint, size, down)
+
+
+func phone(on: Control, at: Vector2, button: String, tint: Color, size := 1.0, down := false) -> void:
+	var box := func(x: float, y: float, w: float, h: float, color: Color, radius: float) -> void:
+		on.draw_style_box(plate(color, radius * size), Rect2(at + Vector2(x, y) * size, Vector2(w, h) * size))
+	box.call(-56, -80, 112, 166, Color("180a24"), 20)
+	box.call(-50, -74, 100, 150, Color.WHITE, 16)
+	box.call(-44, -66, 88, 134, Color("2b1740"), 10)
+	for part in [["left", -39, -24, 18, 86], ["right", -18, -24, 18, 86], ["jump", 4, -24, 35, 34], ["hit", 4, 14, 35, 48]]:
+		var lit: bool = part[0] == button
+		var color := (Color.WHITE if down else tint) if lit else Color("5b4a6b")
+		var grow := 5.0 if lit and not down else 0.0
+		box.call(part[1] - grow, part[2] - grow, part[3] + grow * 2.0, part[4] + grow * 2.0, color, 6)
+	var word := button.to_upper()
+	if button in ["jump", "hit"]:
+		var middle := at + Vector2(-44, -36) * size
+		on.draw_string(font, middle, word, HORIZONTAL_ALIGNMENT_CENTER, 88 * size, int(30 * size), Color.WHITE)
 
 
 func plate(color: Color, radius: float) -> StyleBoxFlat:
@@ -218,8 +244,8 @@ func draw_mash() -> void:
 	slab(mash_bar, 452 + 1016 * mash_share, y + 9, 1016 * (1.0 - mash_share), 56, TINT.meghana, 18)
 	slab(mash_bar, 446 + 1016 * mash_share, y - 16, 14, 106, Color.WHITE, 30)
 	var down := fmod(beat, 0.16) < 0.08
-	key(mash_bar, Vector2(360, y + 36), KEYS.mihi, TINT.mihi, 1.25, down)
-	key(mash_bar, Vector2(1570, y + 36), KEYS.meghana, TINT.meghana, 1.25, not down)
+	hint(mash_bar, Vector2(340, y + 16), "hit", KEYS.mihi, TINT.mihi, 1.5, down)
+	hint(mash_bar, Vector2(1590, y + 16), "hit", KEYS.meghana, TINT.meghana, 1.5, not down)
 	var text := "MASH!"
 	var size := 110 if down else 122
 	mash_bar.draw_string_outline(font, Vector2(660, y - 26), text, HORIZONTAL_ALIGNMENT_CENTER, 600, size, 30, Color("180a24"))

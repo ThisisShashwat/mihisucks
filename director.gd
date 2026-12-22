@@ -8,7 +8,7 @@ const GAS := Color("9cff3b")
 const PINK := Color("ff3d9a")
 const GOLD := Color("ffcf3a")
 # Giant letters take a moment to draw the first time. Every big word and its size, so that happens on the title.
-const BIG_WORDS := [["ROUND 123 LAST", 230], ["FIGHT!", 330], ["CLASH!", 300], ["HIDDEN TECHNIQUE DOMAIN EXPANSION", 130], ["FINAL FART!!", 260], ["SPLAT!", 210], ["BLOCKED!", 200], ["MEGHACLUB", 280], ["CLAP! MIHI", 330], ["K.O.!", 400], ["MIHI MEGHANA", 230], ["MEGHANA", 260], ["WINS!", 300], ["CHOCOLATE THIEF QUEEN STICK", 78], ["CHOCOLATE RAIN BIG HEADS MOON GRAVITY TURBO MIHI METEOR!", 190]]
+const BIG_WORDS := [["ROUND 123 LAST", 230], ["FIGHT!", 330], ["CLASH!", 300], ["HIDDEN TECHNIQUE DOMAIN EXPANSION", 130], ["FINAL FART!!", 260], ["SPLAT!", 210], ["BLOCKED!", 200], ["MEGHACLUB", 280], ["CLAP! MIHI", 330], ["K.O.!", 400], ["MIHI MEGHANA", 230], ["MEGHANA", 260], ["WINS!", 300], ["CHOCOLATE THIEF QUEEN STICK 100% STRAW, FEAR", 78], ["DUMMY", 230], ["DUMMY", 260], ["GIANT DUMMY", 190], ["CHOCOLATE RAIN BIG HEADS MOON GRAVITY TURBO MIHI METEOR!", 190]]
 
 var main: Node
 var mihi: Node3D
@@ -128,7 +128,7 @@ func intro() -> void:
 		ui.speed_lines(0.8, Color(1, 1, 1, 0.55))
 		fx.spark(Fx.RING, who.chest(), 7, ui.TINT[who.who], 0.4)
 		fx.puff(who.position - Vector3(0, 0, 0.8), Color("fff3df"), 0.3, 6, 1.5, 0.2)
-		ui.name_card(who.who, scene[1], scene[3])
+		ui.name_card(who, "100% STRAW, 0% FEAR" if who.dummy else scene[1], scene[3])
 		await wait(1.0)
 		ui.speed_lines(0.0)
 	mihi.visible = true

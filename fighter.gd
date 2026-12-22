@@ -22,6 +22,8 @@ const LETTER := {mihi = "m", meghana = "g"}
 
 var who := ""
 var body: Body
+var bodies := {}  # The real one (false) and the dummy (true).
+var dummy := false  # The training dummy plays me: same moves, other body.
 var foe: Node3D
 var pace := Vector2.ZERO
 var facing := 1.0
@@ -43,8 +45,23 @@ var drag: Tween  # A scene is moving me. Ends as soon as the fight takes over ag
 
 func _init(who_: String) -> void:
 	who = who_
-	body = Body.new(who)
-	add_child(body)
+	dress(false)
+
+
+func dress(dummy_: bool) -> void:
+	dummy = dummy_
+	for as_dummy in [dummy, not dummy]:
+		if not bodies.has(as_dummy):
+			bodies[as_dummy] = Body.new(who, as_dummy)
+			add_child(bodies[as_dummy])
+		bodies[as_dummy].visible = as_dummy == dummy
+		bodies[as_dummy].set_process(as_dummy == dummy)
+	body = bodies[dummy]
+	body.hold_face = ""
+
+
+func called() -> String:
+	return "DUMMY" if dummy else who.to_upper()
 
 
 func clip(name_: String) -> String:

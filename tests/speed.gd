@@ -3,6 +3,7 @@ extends SceneTree
 func _initialize() -> void:
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	main.menu.visible = false
 	await create_timer(1.5).timeout  # The game loads its effects behind the title.
 	main.title.visible = false
 	main.ui.bars.visible = true
