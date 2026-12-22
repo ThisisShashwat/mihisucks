@@ -1,4 +1,4 @@
-# Choco Ball Z
+# MIHITOWN
 
 **mihi, the chocolate thief, against Meghana, queen of the stick.** A completely over the top 3D anime fight for two players. **Scan the QR code and your phone is the controller.** Farts are involved.
 

@@ -44,6 +44,7 @@ func _initialize() -> void:
 			if a[1] == "round": main.start_round()
 			if a[1] in ["clash", "final_fart", "domain_expansion"]: main.play_scene(main.director.get(a[1]))
 			if a[1] == "ko": main.meghana.hp = 0
+			if a[1] == "ask": main.host.order("end")
 			if a[1].begins_with("win"):
 				main.state = "busy"
 				main.ui.letterbox(true)

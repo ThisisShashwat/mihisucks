@@ -19,14 +19,22 @@ var mash_bar := Control.new()
 var mash_share := 0.5
 var shown := [100.0, 100.0]
 var beat := 0.0
-var font := SystemFont.new()
-var kana := SystemFont.new()
+var plain := OS.has_feature("web") or OS.has_environment("PLAIN_FONT")  # Browsers have neither Impact nor Japanese letters.
+var font: Font = SystemFont.new()
+var kana: Font = SystemFont.new()
 
 
 func _init() -> void:
-	font.font_names = LETTERS
-	kana.font_names = KANA
-	kana.font_weight = 900
+	if plain:
+		font = FontVariation.new()
+		font.base_font = ThemeDB.fallback_font
+		font.variation_embolden = 1.1
+		font.variation_transform = Transform2D(Vector2(0.84, 0), Vector2(0, 1.08), Vector2.ZERO)
+		kana = font
+	else:
+		font.font_names = LETTERS
+		kana.font_names = KANA
+		kana.font_weight = 900
 	for rect in [ink, lines, white]:
 		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,6 +82,11 @@ func label(text: String, size: int, color: Color, edge := Color("180a24"), lette
 # Slams a word onto the screen, middle at `at`, and takes it away again.
 func slam(text: String, at: Vector2, size: int, color: Color, hold := 0.8, tilt := -6.0) -> void:
 	var node := label(text, size, color)
+	var room := 2.0 * minf(at.x, 1920.0 - at.x) - 30.0
+	if node.size.x > room:  # Too long for the screen.
+		node.label_settings.font_size = int(size * room / node.size.x)
+		node.reset_size()
+		node.pivot_offset = node.size / 2.0
 	node.position = at - node.size / 2.0
 	node.rotation_degrees = tilt * 3.0
 	node.scale = Vector2.ONE * 3.2
@@ -91,7 +104,7 @@ func slam(text: String, at: Vector2, size: int, color: Color, hold := 0.8, tilt 
 # Menacing katakana that creep up the screen.
 func menace(text: String, color: Color, count := 7, seconds := 1.0) -> void:
 	for i in count:
-		var node := label(text, [110, 150, 200][i % 3], color, Color("0a0010"), kana)
+		var node := label(text if not plain else {"ゴ": "GO", "ド": "DO"}[text], [110, 150, 200][i % 3], color, Color("0a0010"), kana)
 		var side := -1.0 if i % 2 else 1.0
 		node.position = Vector2(960 + side * randf_range(420, 860), 160 + (i / 2) * 230 + randf_range(-40, 40)) - node.size / 2.0
 		node.rotation_degrees = randf_range(-14, 14)
@@ -190,9 +203,9 @@ func draw_bars() -> void:
 		if full:
 			var bounce := absf(sin(beat * 7.0)) * 18.0
 			hint(bars, Vector2(330 if not right else 1590, 260 - bounce), "hit", KEYS[f.who], tint, 1.3)
-			var where := Vector2(400 if not right else 1160, 285 - bounce)
-			bars.draw_string_outline(font, where, "ULTIMATE!", HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 360, 74, 22, Color("180a24"))
-			bars.draw_string(font, where, "ULTIMATE!", HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 360, 74, Color.WHITE)
+			var where := Vector2(400 if not right else 1020, 285 - bounce)
+			bars.draw_string_outline(font, where, "ULTIMATE!", HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 500, 74, 22, Color("180a24"))
+			bars.draw_string(font, where, "ULTIMATE!", HORIZONTAL_ALIGNMENT_LEFT if not right else HORIZONTAL_ALIGNMENT_RIGHT, 500, 74, Color.WHITE)
 
 
 func key(on: Control, at: Vector2, text: String, tint: Color, size := 1.0, down := false) -> void:
@@ -200,9 +213,13 @@ func key(on: Control, at: Vector2, text: String, tint: Color, size := 1.0, down 
 	var press := Vector2(0, 8.0 * size) if down else Vector2.ZERO
 	on.draw_style_box(plate(Color("180a24"), 16 * size), Rect2(at - half - Vector2(6, 6) * size, half * 2 + Vector2(12, 24) * size))
 	on.draw_style_box(plate(tint if down else Color.WHITE, 12 * size), Rect2(at - half + press, half * 2))
-	var letters: Font = font if text.length() > 0 and text.unicode_at(0) < 256 else kana
+	const ARROWS := {"↑": -PI / 2.0, "↓": PI / 2.0, "←": PI, "→": 0.0}
+	if ARROWS.has(text):
+		var turn := Transform2D(ARROWS[text], Vector2.ONE * size, 0.0, at + press)
+		on.draw_colored_polygon(turn * PackedVector2Array([Vector2(-24, -7), Vector2(2, -7), Vector2(2, -22), Vector2(26, 0), Vector2(2, 22), Vector2(2, 7), Vector2(-24, 7)]), Color("180a24"))
+		return
 	var px := int(56 * size)
-	on.draw_string(letters, at + press + Vector2(-half.x, px * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, half.x * 2, px, Color("180a24"))
+	on.draw_string(font, at + press + Vector2(-half.x, px * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, half.x * 2, px, Color("180a24"))
 
 
 # The button to press: on a little phone that looks like the real controller, or as a key.

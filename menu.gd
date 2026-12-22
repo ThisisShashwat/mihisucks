@@ -19,6 +19,8 @@ func build(font: Font) -> void:
 	column.add_theme_constant_override("separation", 60)
 	center.add_child(column)
 	for mode in MODES:
+		if mode[1] == "quit" and OS.has_feature("web"):
+			continue  # In a browser there is nothing to quit to.
 		var button := Button.new()
 		button.text = mode[0]
 		button.custom_minimum_size = Vector2(430, 0)

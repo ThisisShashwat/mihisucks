@@ -134,7 +134,7 @@ func _draw() -> void:
 		var tint: Color = ui.TINT.meghana if i >= scene.left.size() else ui.TINT.mihi
 		draw_style_box(ui.plate(Color("180a24"), 20), Rect2(at - Vector2(152, 52), Vector2(304, 116)))
 		draw_style_box(ui.plate(tint if on else Color.WHITE, 16), Rect2(at - Vector2(144, 44 if not on else 34), Vector2(288, 88)))
-		draw_string(ui.font, at + Vector2(-144, 26 if not on else 36), NAMES[script[i][0]], HORIZONTAL_ALIGNMENT_CENTER, 288, 68, Color("180a24"))
+		draw_string(ui.font, at + Vector2(-144, 26 if not on else 36), NAMES[script[i][0]].replace("▶", ">" if ui.plain else "▶"), HORIZONTAL_ALIGNMENT_CENTER, 288, 68, Color("180a24"))
 	if number == SCENES.size() - 1:
 		draw_style_box(ui.plate(Color("180a24"), 12), Rect2(660, 330, 600, 50))
 		draw_style_box(ui.plate(ui.TINT.mihi if fmod(ui.beat, 0.16) < 0.08 else Color.WHITE, 8), Rect2(668, 338, 584 * clampf(clock / 0.45, 0.02, 1.0), 34))

@@ -7,8 +7,8 @@ const BUTTONS := [
 	["SWITCH\nROLES (F6)", "switch", Vector2(24, 24), Vector2(240, 0), 40],
 	["KICK ALL\nPHONES (F7)", "kick", Vector2(1656, 24), Vector2(240, 0), 40],
 	["END MATCH (F8)", "end", Vector2(24, 984), Vector2(270, 0), 36],
-	["YES (ENTER)", "yes", Vector2(570, 560), Vector2(360, 0), 64],
-	["NO (ESC)", "no", Vector2(990, 560), Vector2(360, 0), 64],
+	["YES (ENTER)", "yes", Vector2(560, 560), Vector2(370, 0), 58],
+	["NO (ESC)", "no", Vector2(990, 560), Vector2(370, 0), 58],
 ]
 
 var main: Node
@@ -44,7 +44,7 @@ func draw_question() -> void:
 	question.draw_style_box(main.ui.plate(Color("180a24"), 40), Rect2(500, 330, 920, 390))
 	question.draw_style_box(main.ui.plate(Color("ffcf3a"), 34), Rect2(510, 340, 900, 370))
 	question.draw_style_box(main.ui.plate(Color("180a24"), 28), Rect2(520, 350, 880, 350))
-	main.ui.text(question, "END THIS MATCH?", Vector2(960, 500), 110, Color.WHITE)
+	main.ui.text(question, "END THIS MATCH?" if not main.ui.plain else "END MATCH?", Vector2(960, 500), 110, Color.WHITE)
 
 
 func _process(_delta: float) -> void:

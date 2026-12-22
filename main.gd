@@ -82,7 +82,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var code: int = event.physical_keycode
 	if code == KEY_ESCAPE and state not in ["busy", "menu"]:
 		show_menu()
-	if code == KEY_F5:  # phones/server.py starts it again, the phones stay connected.
+	if code == KEY_F5 and ui.phone_mode:  # phones/server.py starts it again, the phones stay connected.
 		get_tree().quit(7)
 	if code == KEY_F11:
 		var full := get_window().mode == Window.MODE_FULLSCREEN
@@ -233,17 +233,18 @@ func become_dummy(who: Node3D) -> void:
 
 func draw_title() -> void:
 	var wob := sin(ui.beat * 3.0) * 6.0
-	title.draw_set_transform(Vector2(960, 210), deg_to_rad(-4.0 + wob * 0.1), Vector2.ONE)
-	title.draw_string_outline(ui.font, Vector2(-900, 70), "CHOCO BALL Z", HORIZONTAL_ALIGNMENT_CENTER, 1800, 250, 60, Color("180a24"))
-	title.draw_string_outline(ui.font, Vector2(-900, 70), "CHOCO BALL Z", HORIZONTAL_ALIGNMENT_CENTER, 1800, 250, 26, Color("ff3b3b"))
-	title.draw_string(ui.font, Vector2(-900, 70), "CHOCO BALL Z", HORIZONTAL_ALIGNMENT_CENTER, 1800, 250, Color("ffcf3a"))
+	title.draw_set_transform(Vector2(960, 232), deg_to_rad(-4.0 + wob * 0.1), Vector2.ONE)
+	title.draw_string_outline(ui.font, Vector2(-900, 70), "MIHITOWN", HORIZONTAL_ALIGNMENT_CENTER, 1800, 265, 60, Color("180a24"))
+	title.draw_string_outline(ui.font, Vector2(-900, 70), "MIHITOWN", HORIZONTAL_ALIGNMENT_CENTER, 1800, 265, 26, Color("ff3b3b"))
+	title.draw_string(ui.font, Vector2(-900, 70), "MIHITOWN", HORIZONTAL_ALIGNMENT_CENTER, 1800, 265, Color("ffcf3a"))
 	title.draw_set_transform(Vector2.ZERO)
 	draw_code()
 	if state == "menu":
 		return
 	var alone := mode == "pve"
 	if alone and not ready_up.mihi and not ready_up.meghana:
-		ui.text(title, "WHO ARE YOU? THE OTHER ONE IS THE DUMMY", Vector2(960, 990), 50, Color("ffcf3a"))
+		ui.text(title, "WHO ARE YOU?", Vector2(960, 935), 90, Color("ffcf3a"))
+		ui.text(title, "THE OTHER ONE IS THE DUMMY", Vector2(960, 1010), 50, Color.WHITE)
 	for i in 2:
 		var who: String = both[i].who
 		var x := 330.0 + i * 1260.0
